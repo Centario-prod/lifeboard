@@ -150,6 +150,13 @@ if(ok.includes(n)){document.getElementById("ati").href="icones/icone-"+n+".png";
   .radar { display: block; width: 100%; max-width: 360px; margin: 4px auto 0; overflow: visible; }
   .radar text { fill: rgba(255,255,255,.82); font-size: 10.5px; font-weight: 500; letter-spacing: .4px; }
   .radar .ax { cursor: pointer; }
+  .hnote { font-size: 10.5px; color: var(--ink3); margin-top: 2px; line-height: 1.35; }
+  .rtop { display: flex; align-items: center; gap: 14px; }
+  .rscore { font-size: 40px; font-weight: 300; line-height: 1; } .rscore small { font-size: 14px; }
+  .rverdict { font-size: 14px; font-weight: 500; margin-top: 4px; line-height: 1.35; }
+  .rchips { display: flex; flex-wrap: wrap; gap: 5px; margin: 12px 0 4px; }
+  .rcol { margin-top: 12px; } .ritem { font-size: 12.5px; color: var(--ink2); margin-top: 5px; display: flex; gap: 7px; line-height: 1.35; } .ritem span { font-weight: 700; font-size: 11px; }
+  .rdemain { margin-top: 12px; font-size: 13px; font-weight: 500; }
   .why { font-size: 13px; color: var(--ink2); margin-top: 8px; min-height: 18px; }
   .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; margin-top: 10px; }
   .st { padding: 10px; border-radius: 14px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); }
@@ -421,6 +428,27 @@ function goalBlock(level) {
         <div class="bar"><i style="width:${p * 100}%"></i><b style="left:${expd * 100}%"></b></div></div>`; }).join("") || `<div class="muted">Aucun objectif. Touche + pour en ajouter.</div>`}</div>`;
 }
 
+// Habitudes du jour cochables, avec leur détail en petit (Paul, 18/12) : Santé, Tâches et Vue globale.
+function habits(sub) {
+  const S = D.sante || { habitudes: [], faites: {} }, today = dayKey(), fait = (S.faites || {})[today] || [];
+  return `<div class="glass">${bt("Habitudes", `${fait.length}/${(S.habitudes || []).length} · ${sub}`)}
+    ${(S.habitudes || []).map(x => habRow(x, fait.includes(x.id))).join("")}</div>`;
+}
+function habRow(x, on) {
+  return `<div class="row ${on ? "done" : ""}" style="--c:var(--perso)" data-hab="${esc(x.id)}"><div class="box"></div><div class="lbl">${esc(x.text)}${x.note ? `<div class="hnote">${esc(x.note)}</div>` : ""}</div></div>`;
+}
+// Récap du soir en cartes (Paul, 18/12) : rangé en JSON par jour.py ; texte brut sinon.
+function recapCard(rk) {
+  const raw = D.data.recaps[rk], when = rk === dayKey() ? "ce soir" : "hier soir";
+  let r = null; try { if (raw.trim().startsWith("{")) r = JSON.parse(raw); } catch (e) {}
+  if (!r) return `<div class="glass"><div class="bh">${bt("Récap de Jarvis", when)}</div><div class="why" style="white-space:pre-line">${esc(raw)}</div></div>`;
+  const col = (t, l, ic, c) => l && l.length ? `<div class="rcol"><div class="caps">${t} · ${l.length}</div>${l.map(x => `<div class="ritem"><span style="color:${c}">${ic}</span>${esc(x)}</div>`).join("")}</div>` : "";
+  return `<div class="glass"><div class="rtop">${r.score != null ? `<div class="rscore">${r.score}<small>/10</small></div>` : ""}<div><div class="caps">Récap de Jarvis · ${when}</div><div class="rverdict">${esc(r.verdict)}</div></div></div>
+    ${r.chiffres && r.chiffres.length ? `<div class="rchips">${r.chiffres.map(x => `<span class="tag" style="--c:var(--ink2)">${esc(x)}</span>`).join("")}</div>` : ""}
+    ${col("Fait", r.fait, "✓", "var(--perso)")}${col("Pas fait", r.pasfait, "✕", "var(--red)")}${col("À confirmer", r.confirmer, "?", "var(--ink2)")}
+    ${r.demain ? `<div class="rdemain"><span class="caps">Demain</span> ${esc(r.demain)}</div>` : ""}
+    ${r.dispersion && !/^aucun/i.test(r.dispersion) ? `<div class="hnote" style="margin-top:8px">Dispersion : ${esc(r.dispersion)}</div>` : ""}</div>`;
+}
 function pageTaches() {
   const L = lists(), today = L.today;
   const titre = logical().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
@@ -434,6 +462,7 @@ function pageTaches() {
     ${!L.now.length && !L.overdue.length ? `<div class="muted" style="padding:6px 0">Rien de prévu. Planifie depuis « À planifier » ou ajoute une tâche.</div>` : ""}
     ${L.doneToday.map(t => row(t, L)).join("")}
     ${L.doneToday.length ? `<div style="margin-top:8px"><button class="btn" data-archdone="1">Archiver les terminées</button></div>` : ""}</div>`;
+  h += habits("du jour");
   h += kpiBlock();
   h += timeCard("Aujourd'hui", secs(d => dayKey(d) === today), todaySess) + timeCard("Cette semaine", secs(d => weekKey(d) === weekKey()));
   h += goalBlock("mois") + goalBlock("semaine");
@@ -471,7 +500,7 @@ function pageSante() {
     <div class="two">${stat("Séances semaine", semaine)}${stat("Poids", poids ? poids.poids.toFixed(1) + " kg" : "à saisir")}</div><div style="height:14px"></div>
     <div class="glass">${bt("Habitudes", "à cocher chaque jour")}
       ${S.habitudes.map(h => { const on = fait.includes(h.id);
-        return `<div class="row ${on ? "done" : ""}" style="--c:var(--perso)" data-hab="${esc(h.id)}"><div class="box"></div><div class="lbl">${esc(h.text)}</div></div>`; }).join("")}
+        return habRow(h, on); }).join("")}
       <div class="line"><input class="fld" id="nh" placeholder="Ajouter une habitude" autocomplete="off"><button class="btn w" data-addhab="1">+</button></div></div>
     <div class="glass">${bt("Séances")}
       <div class="pills" style="margin-top:8px">${SEANCES.map(t => `<button class="pill ${ui.seance === t ? "on" : ""}" data-seance="${t}">${t}</button>`).join("")}</div>
@@ -502,7 +531,7 @@ function scores() {
   const sec = secs(d => weekKey(d) === wk), work = (sec.acq + sec.del) / 3600;
   out.argent = [r(work, c("heures")), `${num(work)} h d'acquisition et de delivery sur ${Math.round(c("heures"))} h prévues à date`];
   const sea = (S.seances || []).filter(s => weekOf(rawDate(s.day)) === wk).length;
-  const debut = Object.keys(F).sort()[0] || today, hs = (S.habitudes || []).map(h => h.id).filter(i => i !== "social" && i !== "meditation");
+  const debut = Object.keys(F).sort()[0] || today, hs = (S.habitudes || []).map(h => h.id).filter(i => !["social", "meditation", "acquisition"].includes(i));
   const jours = past.filter(d => d >= debut), faites = jours.reduce((a, d) => a + (F[d] || []).filter(i => hs.includes(i)).length, 0), att = hs.length * jours.length;
   const hab = att ? faites / att : 0;
   out.physique = [0.6 * r(sea, c("seances")) + 0.4 * hab, `${sea} séance${sea > 1 ? "s" : ""} sur ${num(c("seances"))} à date · habitudes santé ${Math.round(hab * 100)} %`];
@@ -567,7 +596,7 @@ function pageVue() {
     ${D.data.identity ? `<div class="ident">${esc(D.data.identity)}</div>` : ""}`;
   // Récap du soir de Jarvis (jusqu'au soir suivant)
   const rk = Object.keys(D.data.recaps || {}).sort().pop();
-  if (rk && rk >= addDays(today, -1)) h += `<div class="glass"><div class="bh">${bt("Récap de Jarvis", rk === today ? "ce soir" : "hier soir")}</div><div class="why" style="white-space:pre-line">${esc(D.data.recaps[rk])}</div></div>`;
+  if (rk && rk >= addDays(today, -1)) h += recapCard(rk);
   // Roue
   h += `<div class="glass"><div class="bh">${bt("Roue de vie", `moyenne ${num(moy)} / 10`)}</div>${radar(sc)}
     <div class="why">${sel ? `<b style="font-weight:500">${esc(DOM_LONG[ui.dom])}</b> · ${esc(sel[1])}` : "Touche un domaine pour voir d'où vient sa note."}</div>
@@ -604,6 +633,7 @@ function pageVue() {
       <div class="st" data-page="sante"><b>${fait}/${(S.habitudes || []).length}</b><span>Habitudes</span></div></div>
     <div class="muted" style="margin-top:8px">${sea} séance${sea > 1 ? "s" : ""} cette semaine · touche Sommeil ou Pas pour noter aujourd'hui</div></div>`;
   // Semaine : tâches prévues par jour
+  h += habits("du jour");
   h += `<div class="glass">${bt("Ta semaine", "tâches prévues par jour")}<div class="wk">${weekDays().map(d => { const n = D.data.todos.filter(t => !t.done && t.day === d).length + (D.data.vrac || []).filter(x => !x.fait && x.type === "agenda" && x.day === d).length;
     return `<div class="${d === today ? "on" : ""}">${rawDate(d).toLocaleDateString("fr-FR", { weekday: "short" }).slice(0, 3)}<b>${n || "·"}</b></div>`; }).join("")}</div>
     ${montre("cal") ? `<div style="margin-top:10px"><a class="btn" style="text-decoration:none;display:inline-block" href="https://calendar.google.com/calendar/r/week" target="_blank" rel="noopener">Ouvrir l'agenda ↗</a></div>` : ""}</div>`;
