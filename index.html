@@ -71,7 +71,7 @@
 const API = "https://djewdehijvpkystntoil.supabase.co/rest/v1/rpc/";
 const PUB = "sb_publishable_qqmBBTMGpyGX9g2UsuIgRg_r0-E10aq";
 const CATS = { acq: ["Acquisition", "var(--acq)"], del: ["Delivery", "var(--del)"], perso: ["Perso", "var(--perso)"], autre: ["Autre", "var(--autre)"] };
-let key = localStorage.getItem("lb_cle"), data = null, stamp = null, tab = localStorage.getItem("lb_tab") || "jour", newCat = "acq", runCat = "acq";
+let key = localStorage.getItem("lb_cle"), tok = localStorage.getItem("lb_t"), exp = localStorage.getItem("lb_exp"), data = null, stamp = null, tab = localStorage.getItem("lb_tab") || "jour", newCat = "acq", runCat = "acq";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -115,7 +115,7 @@ function progress(g) {
 }
 
 async function load() {
-  const r = await rpc("lifeboard_get", { k: key, names: ["data"] });
+  const r = await rpc("lifeboard_tget", { k: key, t: tok, names: ["data"] });
   data = r.data.body; stamp = r.data.updated_at;
   render();
 }
@@ -123,11 +123,11 @@ async function load() {
 async function mutate(fn) {
   etat("…");
   try {
-    const r = await rpc("lifeboard_get", { k: key, names: ["data"] });
+    const r = await rpc("lifeboard_tget", { k: key, t: tok, names: ["data"] });
     data = r.data.body; fn(data);
-    stamp = await rpc("lifeboard_put", { k: key, n: "data", b: data, src: "tel" });
+    stamp = await rpc("lifeboard_tput", { k: key, t: tok, n: "data", b: data });
     etat(""); render();
-  } catch (e) { etat("Hors ligne, réessaie"); }
+  } catch (e) { if (!lost(e)) etat("Hors ligne, réessaie"); }
 }
 function etat(t) { $("#etat").textContent = t; }
 
@@ -201,10 +201,24 @@ setInterval(() => { const el = document.getElementById("ct"); if (el && data && 
   el.textContent = r.mode === "rebours" && r.plannedSec ? ((r.plannedSec - e < 0 ? "+" : "") + dur(Math.abs(r.plannedSec - e))) : dur(e); } }, 1000);
 const uuid = () => crypto.randomUUID ? crypto.randomUUID().toUpperCase() : id() + id();
 
-function renderKey() {
+// Connexion : clé du tel (gardée ici) + code à 6 chiffres de l'app d'authentification, redemandé chaque jour à 13h.
+function renderKey(msg) {
+  data = null;
   $("#app").innerHTML = `<div class="glass" id="cle"><div class="t">Lifeboard</div>
-    <p class="sub" style="font-size:14px">Colle la clé que Jarvis a copiée sur ton Mac.</p>
-    <form class="add" id="fk"><input type="password" id="k" placeholder="Clé" autocomplete="off"><button>OK</button></form></div>`;
+    <p class="sub" style="font-size:14px">${key ? "Code de ton app d'authentification." : "Colle la clé du QR code de ton Mac, puis le code de ton app d'authentification."}</p>
+    <form class="add" id="fk" style="flex-direction:column;gap:8px">
+      ${key ? "" : `<input type="password" id="k" placeholder="Clé" autocomplete="off">`}
+      <input type="text" id="c" placeholder="Code à 6 chiffres" inputmode="numeric" autocomplete="one-time-code" maxlength="6">
+      <button>Entrer</button></form>
+    <p class="sub" style="font-size:13px;color:#e88">${esc(msg || "")}</p></div>`;
+}
+// Clé refusée : on oublie tout. Session finie : on redemande le code seul.
+function lost(e) {
+  const m = String(e && e.message || "");
+  if (m.includes("cle")) { key = tok = null; localStorage.removeItem("lb_cle"); }
+  else if (!m.includes("session")) return false;
+  tok = null; localStorage.removeItem("lb_t"); localStorage.removeItem("lb_exp");
+  renderKey(m.includes("cle") ? "Clé refusée" : ""); return true;
 }
 
 document.addEventListener("click", e => {
@@ -228,8 +242,17 @@ document.addEventListener("click", e => {
 document.addEventListener("submit", async e => {
   e.preventDefault();
   if (e.target.id === "fk") {
-    key = $("#k").value.trim();
-    try { await load(); localStorage.setItem("lb_cle", key); } catch (err) { key = null; renderKey(); etat("Clé refusée"); }
+    const k = key || $("#k").value.trim(), code = $("#c").value.replace(/\D/g, "");
+    try {
+      const r = await rpc("lifeboard_login", { k, code });
+      key = k; tok = r.t; exp = r.exp;
+      localStorage.setItem("lb_cle", key); localStorage.setItem("lb_t", tok); localStorage.setItem("lb_exp", exp);
+      await load();
+    } catch (err) {
+      const m = String(err.message);
+      if (m.includes("cle")) { key = null; localStorage.removeItem("lb_cle"); }
+      renderKey(m.includes("cle") ? "Clé refusée" : m.includes("essais") ? "Trop d'essais, attends 15 min" : "Code refusé");
+    }
   } else if (e.target.id === "go") {
     const note = $("#rn").value.trim();
     mutate(d => { if (!d.running) d.running = { cat: runCat, mode: "chrono", start: iso(), note, items: [], away: true }; });
@@ -240,13 +263,15 @@ document.addEventListener("submit", async e => {
 });
 // Rafraîchit quand on revient sur l'app, et toutes les 30 s tant qu'elle est ouverte.
 async function refresh() {
-  if (!key || document.hidden) return;
-  try { const s = await rpc("lifeboard_stamp", { k: key }); if (s.data !== stamp) await load(); etat(""); }
-  catch (e) { if (String(e.message).includes("cle")) { localStorage.removeItem("lb_cle"); key = null; renderKey(); } else etat("Hors ligne"); }
+  if (!key || !tok || document.hidden) return;
+  if (exp && Date.now() > new Date(exp)) return lost({ message: "session" });
+  try { const s = await rpc("lifeboard_tstamp", { k: key, t: tok }); if (s.data !== stamp) await load(); etat(""); }
+  catch (e) { if (!lost(e)) etat("Hors ligne"); }
 }
 document.addEventListener("visibilitychange", refresh);
 setInterval(refresh, 30000);
-if (key) load().catch(() => { etat("Hors ligne"); }); else renderKey();
+setInterval(() => { if (tok && exp && Date.now() > new Date(exp)) lost({ message: "session" }); }, 60000);
+if (key && tok && !(exp && Date.now() > new Date(exp))) load().catch(e => { if (!lost(e)) etat("Hors ligne"); }); else renderKey();
 </script>
 </body>
 </html>
