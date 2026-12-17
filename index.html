@@ -270,7 +270,7 @@ function renderMenu() {
   $("#menu").innerHTML = `<div class="mt">Lifeboard</div>
     ${items.map(([k, n, d]) => `<a href="#" class="${page === k ? "on" : ""}" data-page="${k}">${n}<small>${d}</small></a>`).join("")}
     <a href="https://calendar.google.com/calendar/r/week" target="_blank" rel="noopener">Calendrier ↗<small>Google Agenda</small></a>
-    <a href="https://cockpit-centario.vercel.app/admin" target="_blank" rel="noopener">Cockpit ↗<small>Business, clients, prospection</small></a>
+    <a href="https://cockpit.centario.workers.dev/admin" target="_blank" rel="noopener">Cockpit ↗<small>Business, clients, prospection</small></a>
     <div class="foot">Visualisation et Jarvis Eye restent sur le Mac.<br><br><a href="#" data-logout="1" style="padding:0;display:inline;color:var(--ink3)">Verrouiller</a></div>`;
 }
 
