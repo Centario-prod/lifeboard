@@ -293,7 +293,7 @@ function pageReglages() {
   <div class="glass"><div class="caps" style="margin-bottom:12px">Icône de l'app</div>
     <div class="ico">${ICONES.map(([n, l]) => `<button class="${ic === n ? "on" : ""}" data-icone="${n}"><img src="icones/icone-${n}.png" alt="">${l}</button>`).join("")}</div>
     <div class="rnote">iOS fige l'icône à l'ajout. Pour la changer : choisis-la, touche « Appliquer », puis dans Safari Partager, « Sur l'écran d'accueil », et supprime l'ancienne.</div>
-    <div class="opt" style="margin-top:10px"><a class="on" style="padding:7px 13px;border-radius:99px;background:#fff;color:#000;text-decoration:none;font-size:13px" href="./?icone=${ic}" target="_blank" rel="noopener">Appliquer dans Safari ↗</a></div></div>
+    <div class="opt" style="margin-top:10px"><a class="on" style="padding:7px 13px;border-radius:99px;background:#fff;color:#000;text-decoration:none;font-size:13px" href="x-safari-https://centario-prod.github.io/lifeboard/?icone=${ic}">Appliquer dans Safari ↗</a></div></div>
   <div class="glass"><div class="caps" style="margin-bottom:12px">Fond</div>${opt("fond", "photo", [["photo", "Photo"], ["noir", "Noir"]])}</div>
   <div class="glass"><div class="caps" style="margin-bottom:12px">Taille du texte</div>${opt("texte", "normal", [["normal", "Normal"], ["grand", "Grand"]])}</div>
   <div class="glass"><div class="caps" style="margin-bottom:6px">Pages du menu</div>${sw("sante", "Santé")}${sw("cal", "Calendrier")}${sw("cockpit", "Cockpit")}</div>
