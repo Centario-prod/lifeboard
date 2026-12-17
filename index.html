@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Lifeboard">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://djewdehijvpkystntoil.supabase.co; img-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<link rel="apple-touch-icon" href="icone.png">
+<title>Lifeboard</title>
+<style>
+  :root { --ink: #fff; --ink2: rgba(255,255,255,.78); --ink3: rgba(255,255,255,.56);
+          --card: rgba(255,255,255,.10); --stroke: rgba(255,255,255,.28);
+          --acq: #ff6b66; --del: #ffd661; --perso: #9ec7c7; --autre: #9ea3ab; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; min-height: 100%; }
+  body { font: 300 16px/1.35 -apple-system, "SF Pro Display", system-ui, sans-serif; color: var(--ink);
+         background: #1b2430 url(fond.jpg) center/cover fixed; }
+  body::before { content: ""; position: fixed; inset: 0; background: rgba(10,16,24,.28); z-index: -1; }
+  main { padding: calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 90px); max-width: 560px; margin: auto; }
+  h1 { font-weight: 200; font-size: 15px; letter-spacing: 2.4px; text-transform: uppercase; color: var(--ink2); margin: 0 0 14px; }
+  .glass { background: var(--card); border: 1px solid var(--stroke); border-radius: 22px; padding: 16px;
+           -webkit-backdrop-filter: blur(28px) saturate(1.3); backdrop-filter: blur(28px) saturate(1.3); margin-bottom: 14px; }
+  .t { font-size: 11px; font-weight: 500; letter-spacing: 2.2px; text-transform: uppercase; color: var(--ink2); margin-bottom: 10px; display: flex; justify-content: space-between; }
+  .t span { color: var(--ink3); letter-spacing: 1px; text-transform: none; font-weight: 400; }
+  .row { display: flex; align-items: flex-start; gap: 12px; padding: 9px 0; border-top: 1px solid rgba(255,255,255,.08); }
+  .row:first-of-type { border-top: 0; }
+  .box { flex: none; width: 22px; height: 22px; border-radius: 6px; border: 1.5px solid var(--c, var(--ink3)); margin-top: 1px; display: grid; place-items: center; }
+  .done .box { background: var(--c); }
+  .done .box::after { content: ""; width: 6px; height: 10px; border: solid #111; border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-1px,-1px); }
+  .done .lbl { color: var(--ink3); text-decoration: line-through; }
+  .lbl { flex: 1; }
+  .sub { font-size: 12px; color: var(--ink3); margin-top: 2px; }
+  .late { color: var(--acq); }
+  .goal { padding: 10px 0; border-top: 1px solid rgba(255,255,255,.08); }
+  .goal:first-of-type { border-top: 0; }
+  .gt { display: flex; justify-content: space-between; gap: 10px; }
+  .bar { position: relative; height: 6px; border-radius: 3px; background: rgba(255,255,255,.12); margin-top: 8px; overflow: hidden; }
+  .bar i { position: absolute; inset: 0 auto 0 0; background: var(--c); border-radius: 3px; }
+  .bar b { position: absolute; top: 0; bottom: 0; width: 1.5px; background: rgba(255,255,255,.7); }
+  .pct { color: var(--ink2); font-size: 13px; white-space: nowrap; }
+  .empty { color: var(--ink3); font-size: 14px; padding: 4px 0; }
+  form.add { display: flex; gap: 8px; margin-top: 10px; }
+  input, button, select { font: inherit; color: var(--ink); }
+  input[type=text], input[type=password] { flex: 1; min-width: 0; background: rgba(255,255,255,.08); border: 1px solid var(--stroke); border-radius: 14px; padding: 10px 12px; outline: none; }
+  input::placeholder { color: var(--ink3); }
+  button { background: rgba(255,255,255,.16); border: 1px solid var(--stroke); border-radius: 14px; padding: 10px 14px; }
+  .cats { display: flex; gap: 6px; }
+  .cat { padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 500; border: 1px solid var(--c); color: var(--c); background: transparent; }
+  .cat.on { background: var(--c); color: #111; }
+  nav { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 12px); display: flex; gap: 4px; padding: 6px;
+        border-radius: 999px; background: rgba(255,255,255,.14); border: 1px solid var(--stroke); -webkit-backdrop-filter: blur(28px); backdrop-filter: blur(28px); }
+  nav button { border: 0; background: transparent; border-radius: 999px; padding: 9px 16px; font-size: 14px; color: var(--ink2); }
+  nav button.on { background: rgba(255,255,255,.9); color: #111; font-weight: 500; }
+  #etat { position: fixed; top: calc(env(safe-area-inset-top) + 6px); right: 14px; font-size: 11px; color: var(--ink3); }
+  #cle { margin-top: 30vh; }
+  .run { display: flex; justify-content: space-between; align-items: center; }
+</style>
+</head>
+<body>
+<div id="etat"></div>
+<main id="app"></main>
+<script>
+"use strict";
+// Lifeboard iPhone : lit et écrit les mêmes données que l'app Mac, via 3 fonctions Supabase
+// qui exigent la clé secrète (gardée seulement dans ce téléphone, jamais dans le code).
+const API = "https://djewdehijvpkystntoil.supabase.co/rest/v1/rpc/";
+const PUB = "sb_publishable_qqmBBTMGpyGX9g2UsuIgRg_r0-E10aq";
+const CATS = { acq: ["Acquisition", "var(--acq)"], del: ["Delivery", "var(--del)"], perso: ["Perso", "var(--perso)"], autre: ["Autre", "var(--autre)"] };
+let key = localStorage.getItem("lb_cle"), data = null, stamp = null, tab = localStorage.getItem("lb_tab") || "jour", newCat = "acq", runCat = "acq";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+async function rpc(fn, args) {
+  const r = await fetch(API + fn, { method: "POST", headers: { apikey: PUB, "Content-Type": "application/json" }, body: JSON.stringify(args) });
+  const j = await r.json().catch(() => null);
+  if (!r.ok) throw new Error(j && j.message || r.status);
+  return j;
+}
+
+// Jour logique : bascule à 5h, comme sur le Mac.
+const logical = () => new Date(Date.now() - 5 * 3600e3);
+const pad = n => String(n).padStart(2, "0");
+const dayKey = (d = logical()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const monthKey = () => dayKey().slice(0, 7);
+function weekKey() {
+  const d = logical(), t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const wd = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - wd);
+  const y = t.getUTCFullYear(), w = Math.ceil(((t - Date.UTC(y, 0, 1)) / 864e5 + 1) / 7);
+  return `${y}-W${pad(w)}`;
+}
+const iso = () => new Date().toISOString().replace(/\.\d{3}Z$/, "Z");   // format lu par l'app Mac
+const id = () => [...crypto.getRandomValues(new Uint8Array(6))].map(b => b.toString(16).padStart(2, "0")).join("");
+function monthElapsed() { const d = logical(); return d.getDate() / new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); }
+function weekElapsed() { const wd = logical().getDay() || 7; return wd / 7; }
+function pretty(k) {
+  if (k === dayKey()) return "Aujourd'hui";
+  const [y, m, d] = k.split("-").map(Number), dt = new Date(y, m - 1, d);
+  return dt.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
+}
+
+function progress(g) {
+  if (g.done) return 1;
+  if (g.target > 0) return Math.min(1, (g.current || 0) / g.target);
+  if (g.level === "mois") {
+    const kids = data.goals.filter(x => x.parent === g.id);
+    if (kids.length) return kids.map(progress).reduce((a, b) => a + b, 0) / kids.length;
+  }
+  const ts = data.todos.filter(t => t.goal === g.id);
+  return ts.length ? ts.filter(t => t.done).length / ts.length : 0;
+}
+
+async function load() {
+  const r = await rpc("lifeboard_get", { k: key, names: ["data"] });
+  data = r.data.body; stamp = r.data.updated_at;
+  render();
+}
+// Modifier = relire la dernière version, appliquer le changement, renvoyer (évite d'écraser le Mac).
+async function mutate(fn) {
+  etat("…");
+  try {
+    const r = await rpc("lifeboard_get", { k: key, names: ["data"] });
+    data = r.data.body; fn(data);
+    stamp = await rpc("lifeboard_put", { k: key, n: "data", b: data, src: "tel" });
+    etat(""); render();
+  } catch (e) { etat("Hors ligne, réessaie"); }
+}
+function etat(t) { $("#etat").textContent = t; }
+
+function todoRow(t, today) {
+  const late = !t.done && t.day && t.day < today;
+  return `<div class="row ${t.done ? "done" : ""}" style="--c:${CATS[t.cat][1]}" data-todo="${esc(t.id)}">
+    <div class="box"></div><div class="lbl">${esc(t.title)}
+    ${late ? `<div class="sub late">En retard · ${esc(pretty(t.day))}</div>` : t.note ? `<div class="sub">${esc(t.note)}</div>` : ""}</div></div>`;
+}
+function goalBlock(level) {
+  const p = level === "mois" ? monthKey() : weekKey(), exp = level === "mois" ? monthElapsed() : weekElapsed();
+  const gs = data.goals.filter(g => g.level === level && g.period === p);
+  const body = gs.length ? gs.map(g => {
+    const pr = progress(g), num = g.target > 0 ? `${g.current || 0} / ${g.target}${g.unit ? " " + esc(g.unit) : ""}` : Math.round(pr * 100) + " %";
+    return `<div class="goal" style="--c:${CATS[g.cat][1]}"><div class="gt"><div>${esc(g.title)}</div><div class="pct">${num}</div></div>
+      <div class="bar"><i style="width:${pr * 100}%"></i><b style="left:${exp * 100}%"></b></div></div>`;
+  }).join("") : `<div class="empty">Aucun objectif pour cette période.</div>`;
+  return `<div class="glass"><div class="t">Objectifs ${level === "mois" ? "du mois" : "de la semaine"}<span>${gs.filter(g => progress(g) >= 1).length}/${gs.length}</span></div>${body}</div>`;
+}
+
+function render() {
+  if (!key) return renderKey();
+  if (!data) return;
+  const today = dayKey(), td = data.todos;
+  const overdue = td.filter(t => !t.done && (t.day || "9") < today).sort((a, b) => a.day < b.day ? -1 : 1);
+  const now = td.filter(t => !t.done && t.day === today);
+  const doneToday = td.filter(t => t.done && !t.archived && t.doneAt && dayKey(new Date(new Date(t.doneAt) - 5 * 3600e3)) === today);
+  const upcoming = td.filter(t => !t.done && (t.day || "") > today).sort((a, b) => a.day < b.day ? -1 : 1);
+  const plan = td.filter(t => !t.done && !t.day);
+  const titre = logical().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+  let h = `<h1>${esc(titre)}</h1>`;
+  if (tab === "jour") h += chronoBlock();
+  if (tab === "jour") {
+    h += `<div class="glass"><div class="t">Aujourd'hui<span>${now.length + overdue.length} à faire · ${doneToday.length} faites</span></div>
+      ${overdue.map(t => todoRow(t, today)).join("")}${now.map(t => todoRow(t, today)).join("")}
+      ${!now.length && !overdue.length ? `<div class="empty">Rien à faire aujourd'hui.</div>` : ""}
+      ${doneToday.map(t => todoRow(t, today)).join("")}
+      <form class="add" id="add"><input type="text" id="nt" placeholder="Nouvelle tâche" autocomplete="off" enterkeyhint="done"><button>+</button></form>
+      <div class="cats" style="margin-top:8px">${Object.entries(CATS).map(([k, [l, c]]) => `<button type="button" class="cat ${k === newCat ? "on" : ""}" style="--c:${c}" data-cat="${k}">${l}</button>`).join("")}</div></div>`;
+    h += goalBlock("semaine");
+  } else if (tab === "objectifs") {
+    h += goalBlock("mois") + goalBlock("semaine");
+  } else {
+    h += `<div class="glass"><div class="t">À venir<span>${upcoming.length}</span></div>${upcoming.map(t =>
+      `<div class="row" style="--c:${CATS[t.cat][1]}" data-todo="${esc(t.id)}"><div class="box"></div><div class="lbl">${esc(t.title)}<div class="sub">${esc(pretty(t.day))}</div></div></div>`).join("") || `<div class="empty">Rien de prévu.</div>`}</div>`;
+    h += `<div class="glass"><div class="t">À planifier<span>${plan.length}</span></div>${plan.map(t => todoRow(t, today)).join("") || `<div class="empty">Rien.</div>`}</div>`;
+  }
+  h += `<nav>${[["jour", "Jour"], ["objectifs", "Objectifs"], ["avenir", "À venir"]].map(([k, l]) => `<button class="${k === tab ? "on" : ""}" data-tab="${k}">${l}</button>`).join("")}</nav>`;
+  $("#app").innerHTML = h;
+}
+
+// Chrono : le même que la pastille du Mac. Lancé ici, il ne s'arrête pas avec l'économiseur du Mac.
+const dur = s => { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ":" + pad(m) : m) + ":" + pad(x); };
+function chronoBlock() {
+  const r = data.running;
+  if (r) {
+    const e = Math.floor((Date.now() - new Date(r.start)) / 1000);
+    let txt = dur(e), col = CATS[r.cat][1];
+    if (r.mode === "rebours" && r.plannedSec) { const l = r.plannedSec - e; txt = (l < 0 ? "+" : "") + dur(Math.abs(l)); if (l < 0) col = "var(--acq)"; }
+    return `<div class="glass" style="--c:${CATS[r.cat][1]}"><div class="t">Chrono · ${CATS[r.cat][0]}<span>depuis ${new Date(r.start).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</span></div>
+      <div id="ct" style="font-size:44px;font-weight:200;color:${col};font-variant-numeric:tabular-nums">${txt}</div>
+      ${r.note ? `<div class="sub" style="font-size:13px;margin:4px 0 10px">${esc(r.note)}</div>` : ""}
+      <button type="button" class="cat on" style="--c:#e9edf1;width:100%;padding:10px" data-stop="1">Arrêter et enregistrer</button></div>`;
+  }
+  return `<div class="glass"><div class="t">Chrono</div>
+    <div class="cats">${Object.entries(CATS).map(([k, [l, c]]) => `<button type="button" class="cat ${k === runCat ? "on" : ""}" style="--c:${c}" data-runcat="${k}">${l}</button>`).join("")}</div>
+    <form class="add" id="go" style="margin-top:8px"><input type="text" id="rn" placeholder="Ce que je vais faire" autocomplete="off" enterkeyhint="go"><button>Lancer</button></form></div>`;
+}
+setInterval(() => { const el = document.getElementById("ct"); if (el && data && data.running) {
+  const r = data.running, e = Math.floor((Date.now() - new Date(r.start)) / 1000);
+  el.textContent = r.mode === "rebours" && r.plannedSec ? ((r.plannedSec - e < 0 ? "+" : "") + dur(Math.abs(r.plannedSec - e))) : dur(e); } }, 1000);
+const uuid = () => crypto.randomUUID ? crypto.randomUUID().toUpperCase() : id() + id();
+
+function renderKey() {
+  $("#app").innerHTML = `<div class="glass" id="cle"><div class="t">Lifeboard</div>
+    <p class="sub" style="font-size:14px">Colle la clé que Jarvis a copiée sur ton Mac.</p>
+    <form class="add" id="fk"><input type="password" id="k" placeholder="Clé" autocomplete="off"><button>OK</button></form></div>`;
+}
+
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-todo]"), b = e.target.closest("[data-tab]"), c = e.target.closest("[data-cat]");
+  const rc = e.target.closest("[data-runcat]"), st = e.target.closest("[data-stop]");
+  if (rc) { runCat = rc.dataset.runcat; render(); }
+  else if (st) {
+    mutate(d => { const r = d.running; if (!r) return; const end = iso();
+      const sec = Math.max(0, Math.round((new Date(end) - new Date(r.start)) / 1000));
+      d.phoneSessions = (d.phoneSessions || []).concat([{ id: uuid(), cat: r.cat, mode: r.mode, plannedSec: r.plannedSec, start: r.start, end, sec, note: r.note || "", items: r.items || [] }]);
+      delete d.running; });
+  }
+  else if (b) { tab = b.dataset.tab; localStorage.setItem("lb_tab", tab); render(); }
+  else if (c) { newCat = c.dataset.cat; render(); }
+  else if (t) {
+    const tid = t.dataset.todo;
+    mutate(d => { const x = d.todos.find(y => y.id === tid); if (!x) return;
+      x.done = !x.done; if (x.done) { x.doneAt = iso(); if (!x.day) x.day = dayKey(); } else { delete x.doneAt; delete x.archived; } });
+  }
+});
+document.addEventListener("submit", async e => {
+  e.preventDefault();
+  if (e.target.id === "fk") {
+    key = $("#k").value.trim();
+    try { await load(); localStorage.setItem("lb_cle", key); } catch (err) { key = null; renderKey(); etat("Clé refusée"); }
+  } else if (e.target.id === "go") {
+    const note = $("#rn").value.trim();
+    mutate(d => { if (!d.running) d.running = { cat: runCat, mode: "chrono", start: iso(), note, items: [], away: true }; });
+  } else if (e.target.id === "add") {
+    const title = $("#nt").value.trim(); if (!title) return;
+    mutate(d => d.todos.push({ id: id(), title, cat: newCat, day: dayKey(), done: false, created: iso(), group: "iPhone" }));
+  }
+});
+// Rafraîchit quand on revient sur l'app, et toutes les 30 s tant qu'elle est ouverte.
+async function refresh() {
+  if (!key || document.hidden) return;
+  try { const s = await rpc("lifeboard_stamp", { k: key }); if (s.data !== stamp) await load(); etat(""); }
+  catch (e) { if (String(e.message).includes("cle")) { localStorage.removeItem("lb_cle"); key = null; renderKey(); } else etat("Hors ligne"); }
+}
+document.addEventListener("visibilitychange", refresh);
+setInterval(refresh, 30000);
+if (key) load().catch(() => { etat("Hors ligne"); }); else renderKey();
+</script>
+</body>
+</html>
