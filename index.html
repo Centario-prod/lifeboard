@@ -10,7 +10,10 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://djewdehijvpkystntoil.supabase.co; img-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<link rel="apple-touch-icon" href="icone.png">
+<link rel="apple-touch-icon" href="icone.png" id="ati">
+<script>/* Icône choisie : ?icone=N (ouvert dans Safari pour l'ajout à l'écran d'accueil) ou réglage gardé. */
+(()=>{const ok=["1","9","10","18"],u=new URLSearchParams(location.search).get("icone"),n=ok.includes(u)?u:localStorage.getItem("lb_icone");
+if(ok.includes(n)){document.getElementById("ati").href="icones/icone-"+n+".png";if(u)localStorage.setItem("lb_icone",u)}})();</script>
 <link rel="manifest" href="manifest.json">
 <title>Lifeboard</title>
 <style>
@@ -119,6 +122,18 @@
   #menu a { display: block; padding: 11px 12px; border-radius: 14px; color: var(--ink2); text-decoration: none; font-size: 15px; }
   #menu a small { display: block; font-size: 11px; color: var(--ink3); margin-top: 2px; }
   #menu a.on { background: rgba(255,255,255,.12); color: #fff; font-weight: 500; }
+  #menu .gear { display: flex; align-items: center; gap: 10px; }
+  #menu .gear svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.6; }
+  .ico { display: flex; gap: 12px; flex-wrap: wrap; } .ico button { background: none; border: 0; padding: 0; color: var(--ink3); font: inherit; font-size: 11px; text-align: center; }
+  .ico img { width: 62px; height: 62px; border-radius: 15px; display: block; margin-bottom: 5px; border: 2px solid transparent; } .ico .on img { border-color: #fff; } .ico .on { color: #fff; }
+  .opt { display: flex; gap: 8px; flex-wrap: wrap; } .opt button { padding: 7px 13px; border-radius: 99px; border: 1px solid var(--stroke); background: rgba(255,255,255,.08); color: var(--ink2); font: inherit; font-size: 13px; }
+  .opt .on { background: #fff; color: #000; border-color: #fff; }
+  .sw { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; font-size: 15px; }
+  .sw i { width: 46px; height: 28px; border-radius: 99px; background: rgba(255,255,255,.18); position: relative; transition: .2s; }
+  .sw i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: .2s; }
+  .sw.on i { background: #34c759; } .sw.on i::after { left: 21px; }
+  body.noir #bg { background: #000; } body.grand main { zoom: 1.12; }
+  .rnote { font-size: 12px; color: var(--ink3); margin-top: 10px; white-space: normal; }
   #menu .foot { margin-top: auto; font-size: 11px; color: var(--ink3); padding: 0 12px; }
   /* fiche (bas d'écran) */
   #sheetbg { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.4); display: none; }
@@ -261,17 +276,37 @@ function render() {
   if (!D.data) return;
   renderMenu();
   const keep = $("#scroll").scrollTop;
-  $("#app").innerHTML = page === "sante" ? pageSante() : pageTaches();
+  prefs();
+  $("#app").innerHTML = page === "reglages" ? pageReglages() : page === "sante" && montre("sante") ? pageSante() : pageTaches();
   $("#scroll").scrollTop = keep;
 }
 
+// ---------- réglages (Paul, 17/12) : gardés sur ce tel ----------
+const P = (k, d) => localStorage.getItem("lb_" + k) ?? d;
+const montre = k => !P("cache", "").split(",").includes(k);
+function prefs() { document.body.classList.toggle("noir", P("fond", "photo") === "noir"); document.body.classList.toggle("grand", P("texte", "normal") === "grand"); }
+const ICONES = [["10", "Tête de lumière"], ["1", "Tête argent"], ["9", "Tête bleu nuit"], ["18", "Vitruve"]];
+function pageReglages() {
+  const ic = P("icone", "10"), opt = (k, d, l) => `<div class="opt">${l.map(([v, n]) => `<button class="${P(k, d) === v ? "on" : ""}" data-pref="${k}" data-v="${v}">${n}</button>`).join("")}</div>`;
+  const sw = (k, n) => `<div class="sw ${montre(k) ? "on" : ""}" data-cache="${k}">${n}<i></i></div>`;
+  return `<div class="caps">Lifeboard</div><div class="h1">Réglages</div>
+  <div class="glass"><div class="caps" style="margin-bottom:12px">Icône de l'app</div>
+    <div class="ico">${ICONES.map(([n, l]) => `<button class="${ic === n ? "on" : ""}" data-icone="${n}"><img src="icones/icone-${n}.png" alt="">${l}</button>`).join("")}</div>
+    <div class="rnote">iOS fige l'icône à l'ajout. Pour la changer : choisis-la, touche « Appliquer », puis dans Safari Partager, « Sur l'écran d'accueil », et supprime l'ancienne.</div>
+    <div class="opt" style="margin-top:10px"><a class="on" style="padding:7px 13px;border-radius:99px;background:#fff;color:#000;text-decoration:none;font-size:13px" href="./?icone=${ic}" target="_blank" rel="noopener">Appliquer dans Safari ↗</a></div></div>
+  <div class="glass"><div class="caps" style="margin-bottom:12px">Fond</div>${opt("fond", "photo", [["photo", "Photo"], ["noir", "Noir"]])}</div>
+  <div class="glass"><div class="caps" style="margin-bottom:12px">Taille du texte</div>${opt("texte", "normal", [["normal", "Normal"], ["grand", "Grand"]])}</div>
+  <div class="glass"><div class="caps" style="margin-bottom:6px">Pages du menu</div>${sw("sante", "Santé")}${sw("cal", "Calendrier")}${sw("cockpit", "Cockpit")}</div>
+  <div class="glass"><div class="caps" style="margin-bottom:12px">Sécurité</div><div class="opt"><button data-logout="1">Verrouiller maintenant</button></div></div>`;
+}
+
 function renderMenu() {
-  const items = [["taches", "Tâches", "Objectifs, tâches du jour, temps"], ["sante", "Santé", "Habitudes, séances, mesures"]];
+  const items = [["taches", "Tâches", "Objectifs, tâches du jour, temps"], ["sante", "Santé", "Habitudes, séances, mesures"]].filter(([k]) => k === "taches" || montre(k));
   $("#menu").innerHTML = `<div class="mt">Lifeboard</div>
     ${items.map(([k, n, d]) => `<a href="#" class="${page === k ? "on" : ""}" data-page="${k}">${n}<small>${d}</small></a>`).join("")}
-    <a href="https://calendar.google.com/calendar/r/week" target="_blank" rel="noopener">Calendrier ↗<small>Google Agenda</small></a>
-    <a href="https://cockpit.centario.workers.dev/admin" target="_blank" rel="noopener">Cockpit ↗<small>Business, clients, prospection</small></a>
-    <div class="foot">Visualisation et Jarvis Eye restent sur le Mac.<br><br><a href="#" data-logout="1" style="padding:0;display:inline;color:var(--ink3)">Verrouiller</a></div>`;
+    ${montre("cal") ? `<a href="https://calendar.google.com/calendar/r/week" target="_blank" rel="noopener">Calendrier ↗<small>Google Agenda</small></a>` : ""}
+    ${montre("cockpit") ? `<a href="https://cockpit.centario.workers.dev/admin" target="_blank" rel="noopener">Cockpit ↗<small>Business, clients, prospection</small></a>` : ""}
+    <div class="foot"><a href="#" class="gear ${page === "reglages" ? "on" : ""}" data-page="reglages"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Réglages</a></div>`;
 }
 
 function catTag(t) { return `<span class="tag" style="--c:${CATS[t.cat][1]}" data-cyc="${esc(t.id)}">${CATS[t.cat][0]}</span>`; }
@@ -466,6 +501,9 @@ document.addEventListener("click", e => {
   let v;
   if ((v = q("[data-menu]", "menu")) !== null) { document.body.classList.toggle("menu", v === "1"); return; }
   if ((v = q("[data-page]", "page")) !== null) { e.preventDefault(); page = v; localStorage.setItem("lb_page", v); document.body.classList.remove("menu"); $("#scroll").scrollTop = 0; render(); return; }
+  if ((v = q("[data-icone]", "icone")) !== null) { localStorage.setItem("lb_icone", v); $("#ati").href = "icones/icone-" + v + ".png"; render(); return; }
+  if ((v = q("[data-pref]", "pref")) !== null) { const b = e.target.closest("[data-pref]"); localStorage.setItem("lb_" + v, b.dataset.v); render(); return; }
+  if ((v = q("[data-cache]", "cache")) !== null) { const s = new Set(P("cache", "").split(",").filter(Boolean)); s.has(v) ? s.delete(v) : s.add(v); localStorage.setItem("lb_cache", [...s].join(",")); render(); return; }
   if (c("[data-logout]")) { e.preventDefault(); tok = null; localStorage.removeItem("lb_t"); localStorage.removeItem("lb_exp"); document.body.classList.remove("menu"); renderKey(); return; }
   if (c("[data-close]")) { if (sheet && sheet.kind.startsWith("new")) closeSheet(); else { document.activeElement && document.activeElement.blur(); setTimeout(closeSheet, 50); } return; }
   // fiche tâche
