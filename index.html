@@ -268,7 +268,7 @@ function lists() {
   return {
     today,
     overdue: td.filter(t => !t.done && (t.day || "9") < today).sort(byDate),
-    now: td.filter(t => !t.done && t.day === today),
+    now: td.filter(t => !t.done && t.day === today).sort((a, b) => (a.order ?? Date.parse(a.created) / 1000) - (b.order ?? Date.parse(b.created) / 1000)),
     doneToday: td.filter(t => t.done && !t.archived && t.doneAt && dayKey(new Date(t.doneAt)) === today).sort((a, b) => a.doneAt < b.doneAt ? -1 : 1),
     upcoming: td.filter(t => !t.done && (t.day || "") > today).sort(byDate),
     backlog: td.filter(t => !t.done && !t.day),
@@ -490,25 +490,35 @@ function pageSante() {
 // ---------- Vue globale (Paul, 17/12) : roue des domaines, vider sa tête, semaine en chiffres, santé ----------
 // Aucun nouveau suivi : tout se calcule sur les tâches, le chrono, les KPI et la santé déjà notés.
 // Contenu et Vie perso ne se mesurent pas : Paul les note de 1 à 10 chaque semaine.
-const DOMS = [["argent", "Argent"], ["physique", "Physique"], ["sante", "Santé"], ["perf", "Performance"], ["contenu", "Contenu"], ["perso", "Vie perso"]];
-const DOM_LONG = { argent: "Argent et business", physique: "Physique et apparence", sante: "Santé", perf: "Performance", contenu: "Contenu", perso: "Vie perso (relations, side quests)" };
-const MANUELS = ["contenu", "perso"];
+// Roue à 6 domaines (Paul, 17/12 soir), mêmes calculs que le Mac (Sources/Vue.swift) ; une note posée prend le pas.
+const DOMS = [["argent", "Argent"], ["physique", "Physique"], ["relations", "Relations"], ["contenu", "Contenu"], ["perf", "Performance"], ["perso", "Perso"]];
+const DOM_LONG = { argent: "Argent et business", physique: "Physique et santé", relations: "Relations et social", perf: "Performance", contenu: "Contenu (@paul_evolve, @paul.centario)", perso: "Perso (méditation, side quests)" };
+const CIBLES = { heures: 35, seances: 4, social: 4, publications: 3, stories: 5, taches: 15, meditation: 5, sidequests: 1 };
 function weekDays() { const t = dayKey(), wd = rawDate(t).getDay() || 7, mon = addDays(t, 1 - wd); return [0, 1, 2, 3, 4, 5, 6].map(i => addDays(mon, i)); }
 function scores() {
   const wk = weekKey(), we = weekElapsed(), S = D.sante || { habitudes: [], faites: {}, seances: [] }, today = dayKey(), out = {};
-  const sec = secs(d => weekKey(d) === wk), work = (sec.acq + sec.del) / 3600, cw = 35 * we;
-  out.argent = [Math.min(1, work / Math.max(1, cw)), `${num(work)} h d'acquisition et de delivery sur ${Math.round(cw)} h prévues à date (cible 35 h par semaine)`];
-  const sea = (S.seances || []).filter(s => weekOf(rawDate(s.day)) === wk).length, cs = 4 * we;
-  out.physique = [Math.min(1, sea / Math.max(0.6, cs)), `${sea} séance${sea > 1 ? "s" : ""} sur ${num(cs)} prévues à date (cible 4 par semaine)`];
-  const debut = Object.keys(S.faites || {}).sort()[0] || today;
-  const jours = weekDays().filter(d => d <= today && d >= debut), nh = (S.habitudes || []).length;
-  const faites = jours.reduce((a, d) => a + ((S.faites || {})[d] || []).length, 0), att = nh * jours.length;
-  out.sante = [att ? Math.min(1, faites / att) : 0, att ? `${faites} habitudes cochées sur ${att} cette semaine` : "Coche tes habitudes dans Santé"];
-  const ds = new Set(weekDays().filter(d => d <= today)), prev = D.data.todos.filter(t => t.day && ds.has(t.day));
-  const ok = prev.filter(t => t.done).length;
-  out.perf = [prev.length ? ok / prev.length : 0, prev.length ? `${ok} tâches faites sur ${prev.length} prévues cette semaine` : "Aucune tâche prévue cette semaine"];
-  const r = ((D.data.roue || {})[wk]) || {};
-  for (const k of MANUELS) out[k] = [r[k] ? r[k] / 10 : 0, r[k] ? `${r[k]} / 10, noté par toi cette semaine` : "À noter de 1 à 10 cette semaine"];
+  const cib = k => ((D.data.cibles || {})[k] || CIBLES[k]), c = k => cib(k) * we, r = (x, y) => Math.min(1, x / Math.max(0.6, y));
+  const F = S.faites || {}, past = weekDays().filter(d => d <= today), ds = new Set(past);
+  const sec = secs(d => weekKey(d) === wk), work = (sec.acq + sec.del) / 3600;
+  out.argent = [r(work, c("heures")), `${num(work)} h d'acquisition et de delivery sur ${Math.round(c("heures"))} h prévues à date`];
+  const sea = (S.seances || []).filter(s => weekOf(rawDate(s.day)) === wk).length;
+  const debut = Object.keys(F).sort()[0] || today, hs = (S.habitudes || []).map(h => h.id).filter(i => i !== "social" && i !== "meditation");
+  const jours = past.filter(d => d >= debut), faites = jours.reduce((a, d) => a + (F[d] || []).filter(i => hs.includes(i)).length, 0), att = hs.length * jours.length;
+  const hab = att ? faites / att : 0;
+  out.physique = [0.6 * r(sea, c("seances")) + 0.4 * hab, `${sea} séance${sea > 1 ? "s" : ""} sur ${num(c("seances"))} à date · habitudes santé ${Math.round(hab * 100)} %`];
+  const soc = past.reduce((a, d) => a + Math.max(((D.data.social || {})[d]) || 0, (F[d] || []).includes("social") ? 1 : 0), 0);
+  out.relations = [r(soc, c("social")), `${soc} moment${soc > 1 ? "s" : ""} sociaux sur ${num(c("social"))} à date`];
+  let pubs = 0, sto = 0;
+  for (const d of past) { const v = (D.data.contenu || {})[d] || {}; let st = false;
+    for (const a of Object.values(v)) { pubs += (a.posts || 0) + (a.reels || 0) + (a.carrousels || 0); if (a.stories) st = true; } if (st) sto++; }
+  out.contenu = [0.6 * r(pubs, c("publications")) + 0.4 * r(sto, c("stories")), `${pubs} publication${pubs > 1 ? "s" : ""} · ${sto} jour${sto > 1 ? "s" : ""} avec story (relevé Insta de 22h)`];
+  const prev = D.data.todos.filter(t => t.day && ds.has(t.day)), ok = prev.filter(t => t.done).length;
+  out.perf = [0.7 * (prev.length ? ok / prev.length : 0) + 0.3 * r(ok, c("taches")), prev.length ? `${ok} faites sur ${prev.length} prévues cette semaine` : "Aucune tâche prévue cette semaine"];
+  const med = past.filter(d => (F[d] || []).includes("meditation")).length;
+  const sq = D.data.todos.filter(t => t.done && t.doneAt && ds.has(dayKey(new Date(t.doneAt))) && /side ?quest|urbex|aventure/i.test(t.title)).length;
+  out.perso = [0.6 * r(med, c("meditation")) + 0.4 * r(sq, cib("sidequests")), `${med} méditation${med > 1 ? "s" : ""} · ${sq} side quest${sq > 1 ? "s" : ""} cette semaine`];
+  const pose = ((D.data.roue || {})[wk]) || {};
+  for (const [k, n] of Object.entries(pose)) if (out[k] && n > 0) out[k] = [n / 10, `${n} / 10, noté par toi (calcul remplacé)`];
   return out;
 }
 function radar(sc) {
@@ -555,10 +565,14 @@ function pageVue() {
   const sel = ui.dom && sc[ui.dom];
   let h = `<div class="caps">Semaine ${wk.slice(-2)} · ${esc(titre)}</div><div class="h1">Vue globale</div>
     ${D.data.identity ? `<div class="ident">${esc(D.data.identity)}</div>` : ""}`;
+  // Récap du soir de Jarvis (jusqu'au soir suivant)
+  const rk = Object.keys(D.data.recaps || {}).sort().pop();
+  if (rk && rk >= addDays(today, -1)) h += `<div class="glass"><div class="bh">${bt("Récap de Jarvis", rk === today ? "ce soir" : "hier soir")}</div><div class="why" style="white-space:pre-line">${esc(D.data.recaps[rk])}</div></div>`;
   // Roue
   h += `<div class="glass"><div class="bh">${bt("Roue de vie", `moyenne ${num(moy)} / 10`)}</div>${radar(sc)}
     <div class="why">${sel ? `<b style="font-weight:500">${esc(DOM_LONG[ui.dom])}</b> · ${esc(sel[1])}` : "Touche un domaine pour voir d'où vient sa note."}</div>
-    ${ui.dom && MANUELS.includes(ui.dom) ? `<div class="pills" style="margin-top:8px">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<button class="pill ${Math.round(sel[0] * 10) === n ? "on" : ""}" data-note="${n}">${n}</button>`).join("")}</div>` : ""}</div>`;
+    ${ui.dom ? (() => { const pose = ((D.data.roue || {})[wk] || {})[ui.dom]; return `<div class="pills" style="margin-top:8px">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<button class="pill ${pose === n ? "on" : ""}" data-note="${n}">${n}</button>`).join("")}<button class="pill ${pose ? "" : "on"}" data-note="0">Auto</button></div>`
+      + (ui.dom === "relations" ? `<button class="btn" style="margin-top:8px" data-social="1">+ Moment social aujourd'hui</button>` : ""); })() : ""}</div>`;
   // Clear your head
   const vr = (D.data.vrac || []).filter(x => !x.fait);
   h += `<div class="glass"><div class="bh">${bt("Clear your head", "une pensée par ligne")}</div>
@@ -709,7 +723,8 @@ document.addEventListener("click", e => {
   }
   // Vue globale
   if ((v = q("[data-dom]", "dom"))) { ui.dom = ui.dom === v ? null : v; render(); return; }
-  if ((v = q("[data-note]", "note"))) { const wk = weekKey(), k = ui.dom, n = +v; mutate("data", d => { d.roue = d.roue || {}; d.roue[wk] = d.roue[wk] || {}; d.roue[wk][k] = n; }); return; }
+  if ((v = q("[data-note]", "note"))) { const wk = weekKey(), k = ui.dom, n = +v; mutate("data", d => { d.roue = d.roue || {}; d.roue[wk] = d.roue[wk] || {}; if (n) d.roue[wk][k] = n; else delete d.roue[wk][k]; }); return; }
+  if (q("[data-social]", "social")) { const t = dayKey(); mutate("data", d => { d.social = d.social || {}; d.social[t] = (d.social[t] || 0) + 1; }); etat("Moment social noté"); return; }
   if (c("[data-ranger]")) { const t = ($("#vrac").value || ""); ui.vrac = t; const l = t.split("\n").map(x => x.trim()).filter(Boolean); ui.tri = l.length ? l.map(trier) : null; render(); return; }
   if ((v = q("[data-ttype]", "ttype"))) { const t = ui.tri.find(x => x.id === v); t.type = e.target.closest("[data-ttype]").dataset.v; render(); return; }
   if ((v = q("[data-tcat]", "tcat"))) { const t = ui.tri.find(x => x.id === v); t.cat = NEXT[t.cat]; render(); return; }
