@@ -596,8 +596,8 @@ function endDrag() {
 function renderKey(msg) {
   D = {}; closeSheet(); $("#menu").innerHTML = "";
   $("#app").innerHTML = `<div class="glass" id="cle"><div class="bt"><b>Lifeboard</b></div>
-    <p class="muted" style="font-size:14px">${key ? "Code de ton app d'authentification." : "Colle la clé du QR code de ton Mac, puis le code de ton app d'authentification."}</p>
-    ${key ? "" : `<input class="fld" type="password" id="k" placeholder="Clé" autocomplete="off" style="margin-top:6px">`}
+    <p class="muted" style="font-size:14px">${key ? "Code de ton app d'authentification." : "Tape la clé affichée sur ton Mac (tirets facultatifs), puis le code de ton app d'authentification."}</p>
+    ${key ? "" : `<input class="fld" type="text" id="k" placeholder="ABCD - EFGH - ..." autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" style="margin-top:6px;font-family:ui-monospace,monospace;letter-spacing:1px">`}
     <input class="fld" type="text" id="c" placeholder="Code à 6 chiffres" inputmode="numeric" autocomplete="one-time-code" maxlength="6" style="margin-top:8px">
     <button class="btn w" style="width:100%;margin-top:10px;padding:12px" id="login">Entrer</button>
     <p class="muted" style="font-size:13px;color:#e88">${esc(msg || "")}</p></div>`;
@@ -605,7 +605,7 @@ function renderKey(msg) {
   $("#c").onkeydown = e => { if (e.key === "Enter") login(); };
 }
 async function login() {
-  const k = key || ($("#k").value || "").trim(), code = ($("#c").value || "").replace(/\D/g, "");
+  const k = key || ($("#k").value || "").toUpperCase().replace(/[^A-Z0-9]/g, ""), code = ($("#c").value || "").replace(/\D/g, "");
   try {
     const r = await rpc("lifeboard_login", { k, code });
     key = k; tok = r.t; exp = r.exp;
