@@ -156,6 +156,12 @@ if(ok.includes(n)){document.getElementById("ati").href="icones/icone-"+n+".png";
   .rverdict { font-size: 14px; font-weight: 500; margin-top: 4px; line-height: 1.35; }
   .rchips { display: flex; flex-wrap: wrap; gap: 5px; margin: 12px 0 4px; }
   .rcol { margin-top: 12px; } .ritem { font-size: 12.5px; color: var(--ink2); margin-top: 5px; display: flex; gap: 7px; line-height: 1.35; } .ritem span { font-weight: 700; font-size: 11px; }
+  .rcnts { display: flex; gap: 14px; margin-top: 12px; font-size: 12.5px; color: var(--ink2); font-weight: 500; } .rcnt span { font-weight: 700; margin-right: 5px; font-size: 11px; }
+  .rpill { width: 50px; height: 22px; margin: 12px auto -4px; border-radius: 11px; background: rgba(255,255,255,.08); border: .5px solid rgba(255,255,255,.12); display: flex; align-items: center; justify-content: center; color: var(--ink2); font-size: 12px; cursor: pointer; }
+  .ring { width: 40px; height: 40px; flex: none; } .ring .rb { fill: none; stroke: rgba(255,255,255,.12); stroke-width: 3.5; }
+  .ring .rf { fill: none; stroke-width: 3.5; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; }
+  .ring text { fill: var(--ink); font-size: 10px; font-weight: 600; text-anchor: middle; font-family: inherit; }
+  .goal.fini { opacity: .6; }
   .rdemain { margin-top: 12px; font-size: 13px; font-weight: 500; }
   .why { font-size: 13px; color: var(--ink2); margin-top: 8px; min-height: 18px; }
   .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; margin-top: 10px; }
@@ -416,16 +422,22 @@ function kpiBlock() {
 function goalBlock(level) {
   const gs = goalsOf(level), expd = level === "mois" ? monthElapsed() : weekElapsed();
   const sub = level === "mois" ? logical().toLocaleDateString("fr-FR", { month: "long", year: "numeric" }) : `découlent du mois · semaine ${weekKey().slice(-2)}`;
-  return `<div class="glass"><div class="bh">${bt(level === "mois" ? "Objectifs du mois" : "Objectifs de la semaine", sub)}<button class="btn" data-newgoal="${level}">+</button></div>
+  // Rond d'avancement à gauche du titre, objectifs finis grisés en bas (Paul, 18/12).
+  const fini = g => g.done || (g.target > 0 && (g.current || 0) >= g.target);
+  const tot = gs.length ? gs.reduce((a, g) => a + progress(g), 0) / gs.length : 0;
+  const ord = [...gs.filter(g => !fini(g)), ...gs.filter(fini)];
+  const R = 15, C = 2 * Math.PI * R;
+  const ring = `<svg class="ring" viewBox="0 0 40 40"><circle cx="20" cy="20" r="${R}" class="rb"/><circle cx="20" cy="20" r="${R}" class="rf" style="stroke:${tot + 0.001 < expd ? "var(--red)" : "var(--ink)"};stroke-dasharray:${C * Math.min(1, tot)} ${C}"/><text x="20" y="23.5">${Math.round(tot * 100)}%</text></svg>`;
+  return `<div class="glass"><div class="bh"><div style="display:flex;align-items:center;gap:10px">${ring}${bt(level === "mois" ? "Objectifs du mois" : "Objectifs de la semaine", sub)}</div><button class="btn" data-newgoal="${level}">+</button></div>
     <div class="muted" style="margin:-2px 0 4px">prévu à date ${Math.round(expd * 100)} %</div>
-    ${gs.map(g => { const p = progress(g), par = g.parent && D.data.goals.find(x => x.id === g.parent);
+    ${ord.map(g => { const p = progress(g), f = fini(g), par = g.parent && D.data.goals.find(x => x.id === g.parent);
       const ctl = g.target > 0
         ? `<button class="pm" data-gm="${esc(g.id)}">−</button><span class="num">${num(g.current || 0)} / ${num(g.target)}</span><button class="pm" data-gp="${esc(g.id)}">+</button>`
         : `<div class="box" style="--c:${CATS[g.cat][1]};${g.done ? `background:var(--c);border-color:var(--c)` : ""}" data-gd="${esc(g.id)}"></div>`;
-      return `<div class="goal" style="--c:${CATS[g.cat][1]}"><div class="gt"><span class="dot"></span>
-        <div class="n" data-goal="${esc(g.id)}" style="${g.done ? "color:var(--ink3);text-decoration:line-through" : ""}">${esc(g.title)}${par ? `<span class="par">↳ ${esc(par.title)}</span>` : ""}</div>
-        ${ctl}<span class="pct ${p + 0.001 < expd ? "red" : ""}">${Math.round(p * 100)} %</span></div>
-        <div class="bar"><i style="width:${p * 100}%"></i><b style="left:${expd * 100}%"></b></div></div>`; }).join("") || `<div class="muted">Aucun objectif. Touche + pour en ajouter.</div>`}</div>`;
+      return `<div class="goal ${f ? "fini" : ""}" style="--c:${f ? "rgba(255,255,255,.18)" : CATS[g.cat][1]}"><div class="gt"><span class="dot"></span>
+        <div class="n" data-goal="${esc(g.id)}" style="${f ? "color:var(--ink3);text-decoration:line-through" : ""}">${esc(g.title)}${par ? `<span class="par">↳ ${esc(par.title)}</span>` : ""}</div>
+        ${ctl}<span class="pct ${!f && p + 0.001 < expd ? "red" : ""}">${Math.round(p * 100)} %</span></div>
+        <div class="bar"><i style="width:${p * 100}%"></i>${f ? "" : `<b style="left:${expd * 100}%"></b>`}</div></div>`; }).join("") || `<div class="muted">Aucun objectif. Touche + pour en ajouter.</div>`}</div>`;
 }
 
 // Habitudes du jour cochables, avec leur détail en petit (Paul, 18/12) : Santé, Tâches et Vue globale.
@@ -437,17 +449,21 @@ function habits(sub) {
 function habRow(x, on) {
   return `<div class="row ${on ? "done" : ""}" style="--c:var(--perso)" data-hab="${esc(x.id)}"><div class="box"></div><div class="lbl">${esc(x.text)}${x.note ? `<div class="hnote">${esc(x.note)}</div>` : ""}</div></div>`;
 }
-// Récap du soir en cartes (Paul, 18/12) : rangé en JSON par jour.py ; texte brut sinon.
-function recapCard(rk) {
-  const raw = D.data.recaps[rk], when = rk === dayKey() ? "ce soir" : "hier soir";
+// Récaps en cartes (Paul, 18/12) : jour, semaine (/semaine) et mois (/month-audit), rangés en JSON par jour.py.
+// Replié : note, verdict, chiffres, nombre de fait / pas fait / à confirmer, demain ; la pastille du bas déplie.
+function recapCard(raw, titre, when, key) {
   let r = null; try { if (raw.trim().startsWith("{")) r = JSON.parse(raw); } catch (e) {}
-  if (!r) return `<div class="glass"><div class="bh">${bt("Récap de Jarvis", when)}</div><div class="why" style="white-space:pre-line">${esc(raw)}</div></div>`;
+  if (!r) return `<div class="glass"><div class="bh">${bt(titre, when)}</div><div class="why" style="white-space:pre-line">${esc(raw)}</div></div>`;
+  const open = (ui.rec || {})[key];
   const col = (t, l, ic, c) => l && l.length ? `<div class="rcol"><div class="caps">${t} · ${l.length}</div>${l.map(x => `<div class="ritem"><span style="color:${c}">${ic}</span>${esc(x)}</div>`).join("")}</div>` : "";
-  return `<div class="glass"><div class="rtop">${r.score != null ? `<div class="rscore">${r.score}<small>/10</small></div>` : ""}<div><div class="caps">Récap de Jarvis · ${when}</div><div class="rverdict">${esc(r.verdict)}</div></div></div>
+  const cnt = (n, t, ic, c) => `<span class="rcnt"><span style="color:${c}">${ic}</span>${n} ${t}</span>`;
+  return `<div class="glass"><div class="rtop">${r.score != null ? `<div class="rscore">${r.score}<small>/10</small></div>` : ""}<div><div class="caps">${titre} · ${when}</div><div class="rverdict">${esc(r.verdict)}</div></div></div>
     ${r.chiffres && r.chiffres.length ? `<div class="rchips">${r.chiffres.map(x => `<span class="tag" style="--c:var(--ink2)">${esc(x)}</span>`).join("")}</div>` : ""}
-    ${col("Fait", r.fait, "✓", "var(--perso)")}${col("Pas fait", r.pasfait, "✕", "var(--red)")}${col("À confirmer", r.confirmer, "?", "var(--ink2)")}
-    ${r.demain ? `<div class="rdemain"><span class="caps">Demain</span> ${esc(r.demain)}</div>` : ""}
-    ${r.dispersion && !/^aucun/i.test(r.dispersion) ? `<div class="hnote" style="margin-top:8px">Dispersion : ${esc(r.dispersion)}</div>` : ""}</div>`;
+    ${open ? col("Fait", r.fait, "✓", "var(--perso)") + col("Pas fait", r.pasfait, "✕", "var(--red)") + col("À confirmer", r.confirmer, "?", "var(--ink2)")
+      : `<div class="rcnts">${cnt((r.fait || []).length, "faites", "✓", "var(--perso)")}${cnt((r.pasfait || []).length, "pas faites", "✕", "var(--red)")}${(r.confirmer || []).length ? cnt(r.confirmer.length, "à confirmer", "?", "var(--ink2)") : ""}</div>`}
+    ${r.demain ? `<div class="rdemain"><span class="caps">${titre === "Récap de Jarvis" ? "Demain" : "Ensuite"}</span> ${esc(r.demain)}</div>` : ""}
+    ${open && r.dispersion && !/^aucun/i.test(r.dispersion) ? `<div class="hnote" style="margin-top:8px">Dispersion : ${esc(r.dispersion)}</div>` : ""}
+    <div class="rpill" data-rec="${esc(key)}">${open ? "︿" : "﹀"}</div></div>`;
 }
 function pageTaches() {
   const L = lists(), today = L.today;
@@ -595,8 +611,13 @@ function pageVue() {
   let h = `<div class="caps">Semaine ${wk.slice(-2)} · ${esc(titre)}</div><div class="h1">Vue globale</div>
     ${D.data.identity ? `<div class="ident">${esc(D.data.identity)}</div>` : ""}`;
   // Récap du soir de Jarvis (jusqu'au soir suivant)
+  const MOISN = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+  const mk = dayKey(new Date(Date.now() - 8 * 86400000)).slice(0, 7), rm = (D.data.recapsMois || {})[mk];
+  if (+today.slice(-2) <= 7 && rm) h += recapCard(rm, "Récap du mois", MOISN[+mk.slice(5) - 1], "m" + mk);
+  const wk2 = [weekKey(), weekKey(new Date(Date.now() - 7 * 86400000))].find(k => (D.data.recapsSemaine || {})[k]);
+  if (wk2) h += recapCard(D.data.recapsSemaine[wk2], "Récap de la semaine", "semaine " + wk2.slice(-2), "s" + wk2);
   const rk = Object.keys(D.data.recaps || {}).sort().pop();
-  if (rk && rk >= addDays(today, -1)) h += recapCard(rk);
+  if (rk && rk >= addDays(today, -1)) h += recapCard(D.data.recaps[rk], "Récap de Jarvis", rk === today ? "ce soir" : "hier soir", "j" + rk);
   // Roue
   h += `<div class="glass"><div class="bh">${bt("Roue de vie", `moyenne ${num(moy)} / 10`)}</div>${radar(sc)}
     <div class="why">${sel ? `<b style="font-weight:500">${esc(DOM_LONG[ui.dom])}</b> · ${esc(sel[1])}` : "Touche un domaine pour voir d'où vient sa note."}</div>
@@ -783,6 +804,7 @@ document.addEventListener("click", e => {
   if ((v = q("[data-gp]", "gp"))) { goalM(g => g.current = (g.current || 0) + 1, v); return; }
   if ((v = q("[data-gm]", "gm"))) { goalM(g => g.current = Math.max(0, (g.current || 0) - 1), v); return; }
   if ((v = q("[data-gd]", "gd"))) { goalM(g => g.done = !g.done, v); return; }
+  if ((v = q("[data-rec]", "rec"))) { ui.rec = ui.rec || {}; ui.rec[v] = !ui.rec[v]; render(); return; }
   if (c("[data-archdone]")) { const today = dayKey(); mutate("data", d => d.todos.forEach(t => { if (t.done && !t.archived && t.doneAt && dayKey(new Date(t.doneAt)) === today) t.archived = true; })); return; }
   if ((v = q("[data-tog]", "tog"))) { ui[v] = !ui[v]; render(); return; }
   if ((v = q("[data-filter]", "filter")) !== null) { ui.filter = v; render(); return; }
