@@ -213,7 +213,7 @@ const KPIS = [["appels", "Appels"], ["decroches", "Décrochés"], ["msg", "Messa
 const SEANCES = ["Muscu", "Cardio", "Mobilité", "Combat", "Grimpe"];
 let key = localStorage.getItem("lb_cle"), tok = localStorage.getItem("lb_t"), exp = localStorage.getItem("lb_exp");
 let D = {}, stamps = {}, page = localStorage.getItem("lb_page") || "vue";
-let ui = { backlog: false, archive: false, filter: "", sessions: false, runCat: "acq", seance: "Muscu", dom: null, vrac: "", tri: null };
+let ui = { backlog: false, archive: false, filter: "", sessions: false, runCat: "acq", seance: "Muscu", dom: null, vrac: "", tri: null, horizon: 3 };
 let sheet = null;   // fiche ouverte : { kind: "todo"|"newtodo"|"goal"|"newgoal", id, day, level }
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -287,6 +287,12 @@ function triJour(l) {
   return l.sort((a, b) => f ? (f(a) - f(b)) || (k(a) - k(b)) : k(a) - k(b));
 }
 const fest = m => m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? " " + String(m % 60).padStart(2, "0") : ""}`;
+function recOn(k) {
+  const d = rawDate(k), wd = (d.getDay() + 6) % 7, dom = d.getDate(), td = D.data.todos;
+  return (D.data.recurrents || []).filter(r => !(r.fin && k > r.fin) && (r.jours || r.mois) && (!r.jours || r.jours.includes(wd))
+    && (!r.mois || r.mois === dom) && !(r.saufLe1er && dom === 1) && !td.some(t => t.rec === r.id && t.day === k))
+    .sort((a, b) => (a.heure || "99") < (b.heure || "99") ? -1 : 1);
+}
 function lists() {
   const today = dayKey(), td = D.data.todos;
   const byDate = (a, b) => (a.day || "") < (b.day || "") ? -1 : 1;
@@ -494,10 +500,15 @@ function pageTaches() {
   h += kpiBlock();
   h += timeCard("Aujourd'hui", secs(d => dayKey(d) === today), todaySess) + timeCard("Cette semaine", secs(d => weekKey(d) === weekKey()));
   h += goalBlock("mois") + goalBlock("semaine");
-  if (L.upcoming.length) {
-    const days = [...new Set(L.upcoming.map(t => t.day))].sort();
-    h += `<div class="glass">${bt("À venir", "elles passent dans Aujourd'hui le jour prévu")}
-      ${days.map(d => `<div class="grp">${esc(pretty(d))}</div>${L.upcoming.filter(t => t.day === d).map(t => row(t, L)).join("")}`).join("")}</div>`;
+  {
+    // « À venir » : 3 jours repliés, +30 jours par appui, récurrentes visibles (Paul, 18/12).
+    const N = ui.horizon, keys = Array.from({ length: N }, (_, i) => addDays(L.today, i + 1)), lim = keys[N - 1];
+    const loin = L.upcoming.filter(t => t.day > lim).length;
+    const corps = keys.map(d => { const ts = L.upcoming.filter(t => t.day === d), rs = recOn(d);
+      return ts.length || rs.length ? `<div class="grp">${esc(pretty(d))}</div>${ts.map(t => row(t, L)).join("")}${rs.map(r =>
+        `<div class="row" style="opacity:.6"><span style="width:22px;text-align:center">↻</span><div class="lbl">${r.heure ? `<span class="heure">◷ ${esc(r.heure)}</span> <b>${esc(r.title)}</b>` : esc(r.title)}</div></div>`).join("")}` : ""; }).join("");
+    h += `<div class="glass">${bt("À venir", N === 3 ? "les 3 prochains jours" : `les ${N} prochains jours`)}${corps}
+      <div class="pills" style="margin-top:8px"><button class="pill" data-horizon="30">▾ 30 jours de plus${loin ? ` (${loin} plus loin)` : ""}</button>${N > 3 ? `<button class="pill" data-horizon="0">▴ Replier</button>` : ""}</div></div>`;
   }
   const items = L.backlog.filter(t => !ui.filter || t.cat === ui.filter);
   const groups = [...new Set(items.map(t => t.group || "Sans liste"))].sort();
@@ -756,6 +767,7 @@ document.addEventListener("click", e => {
   if (Date.now() < suppressClick) { e.preventDefault(); return; }
   const c = s => e.target.closest(s), q = (s, a) => { const x = c(s); return x ? x.dataset[a] : null; };
   let v;
+  if ((v = q("[data-horizon]", "horizon")) != null) { ui.horizon = +v ? ui.horizon + 30 : 3; render(); return; }
   if ((v = q("[data-menu]", "menu")) !== null) { document.body.classList.toggle("menu", v === "1"); return; }
   if ((v = q("[data-page]", "page")) !== null) { e.preventDefault(); page = v; localStorage.setItem("lb_page", v); document.body.classList.remove("menu"); $("#scroll").scrollTop = 0; render(); return; }
   if ((v = q("[data-icone]", "icone")) !== null) { localStorage.setItem("lb_icone", v); $("#ati").href = "icones/icone-" + v + ".png"; render(); return; }
@@ -804,7 +816,7 @@ document.addEventListener("click", e => {
   if (c("[data-tvalid]")) {
     const items = ui.tri; ui.tri = null; ui.vrac = "";
     mutate("data", d => { for (const t of items) {
-      if (t.type === "tache") { const x = { id: uuid(), title: t.text, cat: t.cat, done: false, created: iso() }; if (t.day) x.day = t.day; d.todos.push(x); }
+      if (t.type === "tache") { const x = { id: uuid(), title: t.text, cat: t.cat, done: false, created: iso() }; if (t.day) x.day = t.day; if (t.heure) { x.heure = t.heure; x.prio = 1; } d.todos.push(x); }
       else { d.vrac = d.vrac || []; const x = { id: uuid(), type: t.type, text: t.text, created: iso() }; if (t.day) x.day = t.day; if (t.heure) x.heure = t.heure; d.vrac.push(x); } } });
     return;
   }
