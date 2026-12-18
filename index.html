@@ -19,7 +19,7 @@ if(ok.includes(n)){document.getElementById("ati").href="icones/icone-"+n+".png";
 <style>
   :root { --ink: #fff; --ink2: rgba(255,255,255,.78); --ink3: rgba(255,255,255,.52);
           --card: rgba(255,255,255,.08); --stroke: rgba(255,255,255,.24); --red: #ff6b66;
-          --acq: #ff6b66; --del: #ffd661; --perso: #9ec7c7; --autre: #9ea3ab;
+          --acq: #ff6b66; --del: #ffd661; --contenu: #bda3ff; --perso: #9ec7c7; --autre: #9ea3ab;
           --top: env(safe-area-inset-top); --bot: env(safe-area-inset-bottom); }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; background: #000; overscroll-behavior: none; }
@@ -43,6 +43,9 @@ if(ok.includes(n)){document.getElementById("ati").href="icones/icone-"+n+".png";
   .bt b { font-size: 21px; font-weight: 300; }
   .bt span { font-size: 12px; color: var(--ink3); }
   .bh { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .est { display: flex; gap: 8px; font-size: 10.5px; color: var(--ink2); margin-bottom: 2px; }
+  .est b { font-weight: 500; color: var(--ink3); }
+  select.btn { color: var(--ink); -webkit-appearance: none; appearance: none; border-radius: 10px; }
   .bh .bt { flex: 1; }
   .two { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 10px; }
   .two .glass { margin-bottom: 0; padding: 14px; }
@@ -202,8 +205,8 @@ if(ok.includes(n)){document.getElementById("ati").href="icones/icone-"+n+".png";
 // et une session ouverte avec le code de l'app d'authentification (redemandé chaque jour à 13h).
 const API = "https://djewdehijvpkystntoil.supabase.co/rest/v1/rpc/";
 const PUB = "sb_publishable_qqmBBTMGpyGX9g2UsuIgRg_r0-E10aq";
-const CATS = { acq: ["Acquisition", "var(--acq)"], del: ["Delivery", "var(--del)"], perso: ["Perso", "var(--perso)"], autre: ["Autre", "var(--autre)"] };
-const NEXT = { acq: "del", del: "perso", perso: "autre", autre: "acq" };
+const CATS = { acq: ["Acquisition", "var(--acq)"], del: ["Delivery", "var(--del)"], contenu: ["Contenu", "var(--contenu)"], perso: ["Perso", "var(--perso)"], autre: ["Autre", "var(--autre)"] };
+const NEXT = { acq: "del", del: "contenu", contenu: "perso", perso: "autre", autre: "acq" };
 const KPIS = [["appels", "Appels"], ["decroches", "Décrochés"], ["msg", "Messages"], ["rep", "Réponses"], ["set", "Calls calés"],
   ["r1", "R1 faits"], ["r2", "R2 faits"], ["close", "Closes"], ["ca", "CA signé", 1], ["livre", "Livrés"]];
 const SEANCES = ["Muscu", "Cardio", "Mobilité", "Combat", "Grimpe"];
@@ -275,13 +278,21 @@ const goalM = (fn, gid) => mutate("data", d => { const g = d.goals.find(x => x.i
 function etat(t) { $("#etat").textContent = t; }
 
 // ---------- calculs (les mêmes que sur le Mac) ----------
+// Tri du jour, le même que sur le Mac (data.triJour) : perso = ordre glissé, à égalité toujours l'ordre perso (Paul, 18/12).
+const TRIS = [["", "Personnalisé"], ["importance", "Importance"], ["duree", "Durée"], ["cat", "Catégorie"]];
+function triJour(l) {
+  const k = t => t.order ?? Date.parse(t.created) / 1000, ci = Object.keys(CATS);
+  const f = { importance: t => t.prio || 2, duree: t => t.est ?? 1e9, cat: t => ci.indexOf(t.cat) }[D.data.triJour || ""];
+  return l.sort((a, b) => f ? (f(a) - f(b)) || (k(a) - k(b)) : k(a) - k(b));
+}
+const fest = m => m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? " " + String(m % 60).padStart(2, "0") : ""}`;
 function lists() {
   const today = dayKey(), td = D.data.todos;
   const byDate = (a, b) => (a.day || "") < (b.day || "") ? -1 : 1;
   return {
     today,
     overdue: td.filter(t => !t.done && (t.day || "9") < today).sort(byDate),
-    now: td.filter(t => !t.done && t.day === today).sort((a, b) => (a.order ?? Date.parse(a.created) / 1000) - (b.order ?? Date.parse(b.created) / 1000)),
+    now: triJour(td.filter(t => !t.done && t.day === today)),
     doneToday: td.filter(t => t.done && !t.archived && t.doneAt && dayKey(new Date(t.doneAt)) === today).sort((a, b) => a.doneAt < b.doneAt ? -1 : 1),
     upcoming: td.filter(t => !t.done && (t.day || "") > today).sort(byDate),
     backlog: td.filter(t => !t.done && !t.day),
@@ -300,7 +311,7 @@ function progress(g) {
 }
 const goalsOf = level => D.data.goals.filter(g => g.level === level && g.period === (level === "mois" ? monthKey() : weekKey()));
 function secs(match) {
-  const out = { acq: 0, del: 0, perso: 0, autre: 0 };
+  const out = { acq: 0, del: 0, contenu: 0, perso: 0, autre: 0 };
   for (const s of (D.temps && D.temps.sessions) || []) if (match(new Date(s.start)) && out[s.cat] !== undefined) out[s.cat] += s.sec || 0;
   for (const s of D.data.phoneSessions || []) if (match(new Date(s.start)) && out[s.cat] !== undefined) out[s.cat] += s.sec || 0;
   const r = D.data.running;
@@ -379,7 +390,7 @@ function row(t, L, showDay) {
   const dpill = t.day && (showDay || fut || late) ? `<span class="pd ${late ? "red" : ""}">${esc(pretty(t.day))}</span>` : "";
   return `<div class="row ${t.done ? "done" : ""}" style="--c:${CATS[t.cat][1]}" data-row="${esc(t.id)}">
     <div class="box" data-tick="${esc(t.id)}"></div>
-    <div class="lbl">${esc(t.title)}${t.note ? `<div class="note">${esc(t.note)}</div>` : ""}</div>
+    <div class="lbl">${t.est || (t.prio && t.prio !== 2) ? `<div class="est">${t.prio === 1 ? `<b style="color:var(--red)">! Haute</b>` : t.prio === 3 ? `<b>↓ Basse</b>` : ""}${t.est ? `<span>◷ ${fest(t.est)}</span>` : ""}</div>` : ""}${esc(t.title)}${t.note ? `<div class="note">${esc(t.note)}</div>` : ""}</div>
     <div class="meta">${dpill}${catTag(t)}</div></div>`;
 }
 function bt(title, sub) { return `<div class="bt"><b>${title}</b>${sub ? `<span>${sub}</span>` : ""}</div>`; }
@@ -472,7 +483,7 @@ function pageTaches() {
   let h = `<div class="caps">Semaine ${weekKey().slice(-2)} · ${esc(titre)}</div><div class="h1">Tâches</div>
     ${D.data.identity ? `<div class="ident">${esc(D.data.identity)}</div>` : ""}`;
   h += chronoBlock();
-  h += `<div class="glass" data-zone="today"><div class="bh">${bt("Aujourd'hui", `${L.now.length + L.overdue.length} à faire · ${L.doneToday.length} faites`)}<button class="btn w" data-newtodo="${today}">+ Tâche</button></div>
+  h += `<div class="glass" data-zone="today"><div class="bh">${bt("Aujourd'hui", `${L.now.length + L.overdue.length} à faire${(() => { const e = [...L.now, ...L.overdue].reduce((a, t) => a + (t.est || 0), 0); return e ? " · " + fest(e) : ""; })()} · ${L.doneToday.length} faites`)}<span style="flex:1"></span><select class="btn" id="trijour" aria-label="Trier">${TRIS.map(([k, l]) => `<option value="${k}" ${(D.data.triJour || "") === k ? "selected" : ""}>⇅ ${l}</option>`).join("")}</select><button class="btn w" data-newtodo="${today}">+ Tâche</button></div>
     ${L.overdue.length ? `<div class="grp red">En retard</div>${L.overdue.map(t => row(t, L, true)).join("")}` : ""}
     ${L.now.map(t => row(t, L)).join("")}
     ${!L.now.length && !L.overdue.length ? `<div class="muted" style="padding:6px 0">Rien de prévu. Planifie depuis « À planifier » ou ajoute une tâche.</div>` : ""}
@@ -599,6 +610,7 @@ function trier(line) {
   let cat = "perso";
   if (/maman|papa|mamie|papy|famille|fr[eè]re|s[oœ]ur|pote|copine|\bami/.test(low)) cat = "perso";
   else if (/prospect|appel|cold|dm\b|message|relanc|call|r1|r2|propale|devis|lead|closing|offre/.test(low)) cat = "acq";
+  else if (/\breels?\b|\bposts?\b|poster|stor(y|ies)|carrousel|tiktok|contenu|paul_evolve|paul\.centario|larping|shit content/.test(low)) cat = "contenu";
   else if (/montage|monter|vlog|livr|rush|export|tournage|tourner|client|bali|audace|colin|whitney|kairos/.test(low)) cat = "del";
   else if (/virement|imp[oô]t|urssaf|banque|facture|admin|papier|achat|commander|acheter/.test(low)) cat = "autre";
   return { id: id(), text, type, day, heure, cat };
@@ -695,6 +707,8 @@ function renderSheet(fromData) {
       <div class="lab">Quand</div><div class="pills">${dbtn(today, "Aujourd'hui")}${dbtn(addDays(today, 1), "Demain")}${dbtn("", "À planifier")}</div>
       <div class="line"><input class="fld" type="date" id="s-date" value="${esc(t.day || "")}"></div>
       <div class="lab">Domaine</div><div class="pills">${Object.entries(CATS).map(([k, [l, c]]) => `<button class="pill ${t.cat === k ? "on" : ""}" style="--c:${c}" data-scat="${k}">${l}</button>`).join("")}</div>
+      <div class="lab">Durée estimée</div><div class="pills">${[5, 15, 30, 45, 60, 90, 120, 180, 240].map(m => `<button class="pill ${t.est === m ? "on" : ""}" data-sest="${m}">${fest(m)}</button>`).join("")}</div>
+      <div class="lab">Importance</div><div class="pills">${[[1, "Haute", "var(--red)"], [2, "Normale", ""], [3, "Basse", "var(--ink3)"]].map(([p, l, c]) => `<button class="pill ${(t.prio || 2) === p ? "on" : ""}" ${c ? `style="--c:${c}"` : ""} data-sprio="${p}">${l}</button>`).join("")}</div>
       <div class="lab">Détails, notes</div><textarea class="fld" id="s-note" placeholder="Notes, détails">${esc(t.note || "")}</textarea>
       ${wg.length ? `<div class="lab">Découle de</div><select class="fld" id="s-goal"><option value="">Aucun objectif</option>${wg.map(g => `<option value="${esc(g.id)}" ${t.goal === g.id ? "selected" : ""}>${esc(g.title)}</option>`).join("")}</select>` : ""}
       ${t.group ? `<div class="muted" style="margin-top:10px">Liste d'origine : ${esc(t.group)}</div>` : ""}
@@ -720,6 +734,7 @@ const numIn = v => { const n = parseFloat(String(v).replace(",", ".")); return i
 // Champs des fiches : enregistrés quand on quitte le champ.
 document.addEventListener("change", e => {
   if (e.target.id === "fondfile" && e.target.files[0]) return fondPerso(e.target.files[0]);
+  if (e.target.id === "trijour") { const v = e.target.value; return mutate("data", d => { if (v) d.triJour = v; else delete d.triJour; }); }
   const el = e.target; if (!sheet) return;
   const isNew = sheet.kind.startsWith("new"), dr = sheet.draft;
   const setT = fn => isNew ? fn(dr) : todo(fn, sheet.id);
@@ -750,6 +765,8 @@ document.addEventListener("click", e => {
   if (c("[data-close]")) { if (sheet && sheet.kind.startsWith("new")) closeSheet(); else { document.activeElement && document.activeElement.blur(); setTimeout(closeSheet, 50); } return; }
   // fiche tâche
   if ((v = q("[data-sday]", "sday")) !== null) { const set = t => { if (v) t.day = v; else delete t.day; }; if (sheet.kind === "newtodo") { set(sheet.draft); renderSheet(); } else todo(set, sheet.id); return; }
+  if ((v = q("[data-sest]", "sest"))) { const m = +v, set = t => { if (t.est === m) delete t.est; else t.est = m; }; if (sheet.kind === "newtodo") { set(sheet.draft); renderSheet(); } else todo(set, sheet.id); return; }
+  if ((v = q("[data-sprio]", "sprio"))) { const p = +v, set = t => { if (p === 2) delete t.prio; else t.prio = p; }; if (sheet.kind === "newtodo") { set(sheet.draft); renderSheet(); } else todo(set, sheet.id); return; }
   if ((v = q("[data-scat]", "scat"))) { if (sheet.kind === "newtodo") { sheet.draft.cat = v; renderSheet(); } else todo(t => t.cat = v, sheet.id); return; }
   if (c("[data-sdel]")) { if (confirm("Supprimer cette tâche ?")) { const tid = sheet.id; closeSheet(); mutate("data", d => d.todos = d.todos.filter(t => t.id !== tid)); } return; }
   if (c("[data-sadd]")) {
@@ -757,7 +774,7 @@ document.addEventListener("click", e => {
     if (!dr.title) return $("#s-title").focus();
     const g = $("#s-goal"); if (g && g.value) dr.goal = g.value;
     const t = { id: uuid(), title: dr.title, cat: dr.cat, done: false, created: iso() };
-    if (dr.day) t.day = dr.day; if (dr.note) t.note = dr.note; if (dr.goal) t.goal = dr.goal;
+    if (dr.day) t.day = dr.day; if (dr.note) t.note = dr.note; if (dr.goal) t.goal = dr.goal; if (dr.est) t.est = dr.est; if (dr.prio) t.prio = dr.prio;
     document.activeElement && document.activeElement.blur(); window.scrollTo(0, 0);
     closeSheet(); etat("Ajoutée"); mutate("data", d => d.todos.push(t)); return;
   }
