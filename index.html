@@ -187,6 +187,7 @@ if(ok.includes(n)){document.getElementById("ati").href="icones/icone-"+n+".png";
   .fonds { display: flex; gap: 10px; flex-wrap: wrap; }
   .fonds button { width: 64px; height: 100px; border-radius: 14px; border: 2px solid transparent; background: #000 center/cover; padding: 0; color: var(--ink2); font-size: 11px; }
   .fonds button.on { border-color: #fff; }
+  .heure{display:inline-block;background:#fff;color:rgba(0,0,0,.85);font-weight:700;font-size:12px;border-radius:999px;padding:1px 8px;margin-right:4px;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -390,7 +391,7 @@ function row(t, L, showDay) {
   const dpill = t.day && (showDay || fut || late) ? `<span class="pd ${late ? "red" : ""}">${esc(pretty(t.day))}</span>` : "";
   return `<div class="row ${t.done ? "done" : ""}" style="--c:${CATS[t.cat][1]}" data-row="${esc(t.id)}">
     <div class="box" data-tick="${esc(t.id)}"></div>
-    <div class="lbl">${t.est || (t.prio && t.prio !== 2) ? `<div class="est">${t.prio === 1 ? `<b style="color:var(--red)">! Haute</b>` : t.prio === 3 ? `<b>↓ Basse</b>` : ""}${t.est ? `<span>◷ ${fest(t.est)}</span>` : ""}</div>` : ""}${esc(t.title)}${t.note ? `<div class="note">${esc(t.note)}</div>` : ""}</div>
+    <div class="lbl">${t.est || (t.prio && t.prio !== 2) ? `<div class="est">${t.prio === 1 ? `<b style="color:var(--red)">! Haute</b>` : t.prio === 3 ? `<b>↓ Basse</b>` : ""}${t.est ? `<span>◷ ${fest(t.est)}</span>` : ""}</div>` : ""}${t.heure && !t.done ? `<span class="heure">◷ ${esc(t.heure)}</span> <b>${esc(t.title)}</b>` : esc(t.title)}${t.note ? `<div class="note">${esc(t.note)}</div>` : ""}</div>
     <div class="meta">${dpill}${catTag(t)}</div></div>`;
 }
 function bt(title, sub) { return `<div class="bt"><b>${title}</b>${sub ? `<span>${sub}</span>` : ""}</div>`; }
